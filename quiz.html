@@ -42,21 +42,28 @@ const WEB_APP = "https://script.google.com/macros/s/AKfycbwMd4A0yVbxwcj4mhxp9Pro
 let QUESTIONS = [];
 const LETTERS = ["A","B","C","D"];
 
-fetch(WEB_APP).then(r=>r.json()).then(data=>{
-  QUESTIONS = data;
-  let html = "";
-  data.forEach((q,i)=>{
-    html += `<div class="qbox"><b>Q${q.qno} - ${q.topic}</b><div>${q.question}</div>`;
-    if(q.code) html += `<div class="qcode">${q.code}</div>`;
-    html += `<div class="opt">`;
-    q.options.forEach((opt,idx)=>{
-      let optHtml = opt.replace(/\n/g, "<br>");
-      html += `<label><input type="radio" name="Q${q.qno}" value="${LETTERS[idx]}"> ${LETTERS[idx]}. ${optHtml}</label>`;
+// JSONP load - bypasses CORS
+function loadQuestions(){
+  window.onQuestions = function(data){
+    QUESTIONS = data;
+    let html = "";
+    data.forEach((q,i)=>{
+      html += `<div class="qbox"><b>Q${q.qno} - ${q.topic}</b><div>${q.question}</div>`;
+      if(q.code) html += `<div class="qcode">${q.code}</div>`;
+      html += `<div class="opt">`;
+      q.options.forEach((opt,idx)=>{
+        let optHtml = opt.replace(/\n/g, "<br>");
+        html += `<label><input type="radio" name="Q${q.qno}" value="${LETTERS[idx]}"> ${LETTERS[idx]}. ${optHtml}</label>`;
+      });
+      html += `</div></div>`;
     });
-    html += `</div></div>`;
-  });
-  document.getElementById("questions").innerHTML = html;
-});
+    document.getElementById("questions").innerHTML = html;
+  };
+  let s = document.createElement("script");
+  s.src = WEB_APP + "?callback=onQuestions";
+  document.body.appendChild(s);
+}
+loadQuestions();
 
 function submitQuiz(){
   const name = document.getElementById("name").value.trim();
@@ -67,11 +74,12 @@ function submitQuiz(){
     let sel = document.querySelector(`input[name="Q${q.qno}"]:checked`);
     answers["Q"+q.qno] = sel ? sel.value : "";
   });
-  fetch(WEB_APP,{method:"POST",body:JSON.stringify({name,email,answers})})
-  .then(r=>r.json()).then(res=>{
+  // POST with no-cors - saves to sheet even if browser blocks reading response
+  fetch(WEB_APP,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain"},body:JSON.stringify({name,email,answers})})
+  .then(()=>{
     document.getElementById("formArea").style.display="none";
     document.getElementById("result").style.display="block";
-    document.getElementById("scoreText").innerText = `Your Score: ${res.score} / ${res.total} (${res.percentage}%)`;
+    document.getElementById("scoreText").innerText = "Submitted! Check your Sheet Responses tab.";
   });
 }
 </script>
