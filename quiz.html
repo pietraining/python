@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thinkers Hub - Day 1 Quiz</title>
+<style>
+body{font-family:Arial,sans-serif;background:#f6f7fb;margin:0;padding:16px}
+.card{max-width:700px;margin:auto;background:#fff;padding:20px;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.1)}
+h1{margin:0;color:#1a73e8} p.sub{color:#666}
+label{font-weight:bold;display:block;margin-top:14px}
+input[type=text],input[type=email]{width:100%;padding:10px;border:1px solid #ccc;border-radius:8px;margin-top:6px;box-sizing:border-box}
+.qbox{border:1px solid #eee;border-radius:10px;padding:14px;margin-top:16px;background:#fafbff}
+.qcode{background:#111;color:#0f0;padding:10px;border-radius:8px;white-space:pre-wrap;font-family:monospace;margin-top:8px}
+.opt{margin-top:8px} .opt label{font-weight:normal;display:block;padding:8px;border:1px solid #ddd;border-radius:8px;cursor:pointer}
+.opt input{margin-right:8px}
+button{width:100%;padding:14px;background:#1a73e8;color:#fff;border:0;border-radius:10px;font-size:16px;margin-top:20px;cursor:pointer}
+#result{display:none;text-align:center;padding:20px}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Thinkers Hub</h1>
+  <p class="sub">Day 1 - Python Basics | 10 Questions</p>
+
+  <div id="formArea">
+    <label>Your Name</label>
+    <input type="text" id="name" placeholder="Ex: Ramani">
+    <label>Your Email</label>
+    <input type="email" id="email" placeholder="Ex: you@gmail.com">
+    <div id="questions">Loading questions from Sheet...</div>
+    <button onclick="submitQuiz()">Submit Quiz</button>
+  </div>
+
+  <div id="result">
+    <h2 id="scoreText"></h2>
+    <p>Your answers are saved in Thinkers Hub Sheet.</p>
+  </div>
+</div>
+
+<script>
+const WEB_APP = "https://script.google.com/macros/s/AKfycbwMd4A0yVbxwcj4mhxp9ProGnF1q5COLK-mJCiLVV_Gr7B2AQU-RxzDNI8WTk2AMzieiw/exec";
+let QUESTIONS = [];
+const LETTERS = ["A","B","C","D"];
+
+fetch(WEB_APP).then(r=>r.json()).then(data=>{
+  QUESTIONS = data;
+  let html = "";
+  data.forEach((q,i)=>{
+    html += `<div class="qbox"><b>Q${q.qno} - ${q.topic}</b><div>${q.question}</div>`;
+    if(q.code) html += `<div class="qcode">${q.code}</div>`;
+    html += `<div class="opt">`;
+    q.options.forEach((opt,idx)=>{
+      html += `<label><input type="radio" name="Q${q.qno}" value="${LETTERS[idx]}"> ${LETTERS[idx]}. ${opt}</label>`;
+    });
+    html += `</div></div>`;
+  });
+  document.getElementById("questions").innerHTML = html;
+});
+
+function submitQuiz(){
+  const name = document.getElementById("name").value.trim();
+  const email = document.getElementById("email").value.trim();
+  if(!name || !email){ alert("Please enter Name and Email"); return; }
+  let answers = {};
+  QUESTIONS.forEach(q=>{
+    let sel = document.querySelector(`input[name="Q${q.qno}"]:checked`);
+    answers["Q"+q.qno] = sel ? sel.value : "";
+  });
+  fetch(WEB_APP,{method:"POST",body:JSON.stringify({name,email,answers})})
+  .then(r=>r.json()).then(res=>{
+    document.getElementById("formArea").style.display="none";
+    document.getElementById("result").style.display="block";
+    document.getElementById("scoreText").innerText = `Your Score: ${res.score} / ${res.total} (${res.percentage}%)`;
+  });
+}
+</script>
+</body>
+</html>
