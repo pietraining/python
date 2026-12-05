@@ -15,6 +15,7 @@
     button { width: 100%; padding: 12px; background: #1a73e8; color: #fff; border: none; border-radius: 8px; font-size: 16px; cursor: pointer; margin-top: 10px; }
     button:disabled { background: #999; }
     #msg { text-align: center; margin-top: 15px; font-weight: bold; }
+    input:disabled, textarea:disabled { background: #eee; color: #666; }
   </style>
 </head>
 <body>
@@ -64,34 +65,54 @@
       });
 
     function submitAll() {
-      const name = document.getElementById('name').value.trim();
-      const email = document.getElementById('email').value.trim();
-      if (!name || !email) { alert('Please enter Name and Email'); return; }
+  const name = document.getElementById('name').value.trim();
+  const email = document.getElementById('email').value.trim();
+  if (!name || !email) { alert('Please enter Name and Email'); return; }
 
-      const answers = questionsData.map((q, idx) => ({
-        no: q.no,
-        requirement: q.requirement,
-        code: document.getElementById('code-' + idx).value.trim()
-      }));
+  const answers = questionsData.map((q, idx) => ({
+    no: q.no,
+    requirement: q.requirement,
+    code: document.getElementById('code-' + idx).value.trim()
+  }));
 
-      document.getElementById('submitBtn').disabled = true;
-      document.getElementById('msg').innerText = 'Submitting...';
+  // Prevent double-click
+  const btn = document.getElementById('submitBtn');
+  btn.disabled = true;
+  btn.innerText = 'Submitting...';
+  document.getElementById('msg').innerText = 'Submitting...';
 
-      fetch(API_URL, {
-        method: 'POST',
-        body: JSON.stringify({ name, email, answers })
-      })
-      .then(r => r.json())
-      .then(res => {
-        document.getElementById('msg').innerText = '✅ Submitted Successfully! Thank you, ' + name;
-        document.getElementById('submitBtn').disabled = false;
-      })
-      .catch(err => {
-        document.getElementById('msg').innerText = '❌ Submit failed. Try again.';
-        document.getElementById('submitBtn').disabled = false;
-        console.log(err);
-      });
-    }
+  fetch(API_URL, {
+    method: 'POST',
+    body: JSON.stringify({ name, email, answers })
+  })
+  .then(r => r.json())
+  .then(res => {
+    // 1. Lock Name / Email
+    document.getElementById('name').disabled = true;
+    document.getElementById('email').disabled = true;
+
+    // 2. Lock all code boxes
+    questionsData.forEach((q, idx) => {
+      document.getElementById('code-' + idx).disabled = true;
+    });
+
+    // 3. Hide Submit button completely
+    btn.style.display = 'none';
+
+    // 4. Show success at top + bottom
+    document.getElementById('msg').innerHTML = '✅ Submitted Successfully! Thank you, ' + name + '<br>Your responses are saved. You cannot submit again.';
+    document.getElementById('msg').style.color = 'green';
+
+    // Optional: Scroll to message
+    document.getElementById('msg').scrollIntoView({ behavior: 'smooth' });
+  })
+  .catch(err => {
+    document.getElementById('msg').innerText = '❌ Submit failed. Try again.';
+    btn.disabled = false;
+    btn.innerText = 'Submit All';
+    console.log(err);
+  });
+}
   </script>
 </body>
 </html>
