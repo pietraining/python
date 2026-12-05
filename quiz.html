@@ -55,7 +55,7 @@ function loadQuestions(){
       html += `<div class="opt">`;
       q.options.forEach((opt,idx)=>{
         let optHtml = opt.replace(/\n/g, "<br>");
-        html += `<label><input type="radio" name="Q${q.qno}" value="${LETTERS[idx]}"> ${LETTERS[idx]}. ${optHtml}</label>`;
+        html += `<label><input type="radio" name="Q${q.qno}" value="${LETTERS[idx]}"><span class="opt-text">${LETTERS[idx]}. ${optHtml}</span></label>`;
       });
       html += `</div></div>`;
     });
