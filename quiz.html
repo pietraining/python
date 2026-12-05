@@ -17,6 +17,7 @@ input[type=text],input[type=email]{width:100%;padding:10px;border:1px solid #ccc
 .opt input{margin-right:8px}
 button{width:100%;padding:14px;background:#1a73e8;color:#fff;border:0;border-radius:10px;font-size:16px;margin-top:20px;cursor:pointer}
 #result{display:none;text-align:center;padding:20px}
+.opt-letter{font-weight:bold;min-width:22px;text-align:right;flex-shrink:0;margin-top:2px}
 </style>
 </head>
 <body>
@@ -55,7 +56,7 @@ function loadQuestions(){
       html += `<div class="opt">`;
       q.options.forEach((opt,idx)=>{
         let optHtml = opt.replace(/\n/g, "<br>");
-        html += `<label><input type="radio" name="Q${q.qno}" value="${LETTERS[idx]}"><span class="opt-text">${LETTERS[idx]}. ${optHtml}</span></label>`;
+        html += `<label><span class="opt-letter">${LETTERS[idx]}.</span><input type="radio" name="Q${q.qno}" value="${LETTERS[idx]}"><span class="opt-text">${optHtml}</span></label>`;
       });
       html += `</div></div>`;
     });
