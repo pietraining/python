@@ -16,8 +16,15 @@ input[type=text],input[type=email]{width:100%;padding:10px;border:1px solid #ccc
 .opt-text{white-space:pre-wrap;font-family:monospace;line-height:1.5}
 .opt input{margin-right:8px}
 button{width:100%;padding:14px;background:#1a73e8;color:#fff;border:0;border-radius:10px;font-size:16px;margin-top:20px;cursor:pointer}
+button:disabled{background:#9bbdf0;cursor:not-allowed}
 #result{display:none;text-align:center;padding:20px}
 .opt-letter{font-weight:bold;min-width:22px;text-align:right;flex-shrink:0;margin-top:2px}
+.scoreboard{margin-top:24px;text-align:left;border-top:1px solid #eee;padding-top:16px}
+.scoreboard h3{margin:0 0 12px 0;color:#1a73e8}
+.score-list{list-style:none;padding:0;margin:0}
+.score-item{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border:1px solid #e5e8ef;border-radius:8px;margin-bottom:8px;background:#fafbff}
+.score-badge{font-weight:bold;color:#1a73e8}
+.retake-btn{margin-top:16px;background:#5f6368}
 </style>
 </head>
 <body>
@@ -27,23 +34,85 @@ button{width:100%;padding:14px;background:#1a73e8;color:#fff;border:0;border-rad
 
   <div id="formArea">
     <label>Your Name</label>
-    <input type="text" id="name" placeholder="Ex: Ramani">
+    <input type="text" id="name" placeholder="Ex: Ramani" oninput="toggleSubmitButton()">
     <label>Your Email</label>
-    <input type="email" id="email" placeholder="Ex: you@gmail.com">
+    <input type="email" id="email" placeholder="Ex: you@gmail.com" oninput="toggleSubmitButton()">
     <div id="questions">Loading questions from Sheet...</div>
-    <button onclick="submitQuiz()">Submit Quiz</button>
+    <button id="submitBtn" onclick="submitQuiz()" disabled>Submit Quiz</button>
   </div>
 
   <div id="result">
     <h2 id="scoreText"></h2>
     <p>Your answers are saved in Thinkers Hub Sheet.</p>
+
+    <div class="scoreboard">
+      <h3>Submitted Names &amp; Scores</h3>
+      <ul id="scoreList" class="score-list"></ul>
+    </div>
+
+    <button class="retake-btn" onclick="resetForNextAttempt()">Take Quiz Again</button>
   </div>
 </div>
 
 <script>
 const WEB_APP = "https://script.google.com/macros/s/AKfycbwMd4A0yVbxwcj4mhxp9ProGnF1q5COLK-mJCiLVV_Gr7B2AQU-RxzDNI8WTk2AMzieiw/exec";
+const STORAGE_KEY = "thinkers_hub_day1_scores";
 let QUESTIONS = [];
 const LETTERS = ["A","B","C","D"];
+
+function toggleSubmitButton(){
+  const nameInput = document.getElementById("name");
+  const emailInput = document.getElementById("email");
+  const submitBtn = document.getElementById("submitBtn");
+
+  const hasName = nameInput.value.trim().length > 0;
+  const hasValidEmail = emailInput.value.trim().length > 0 && emailInput.checkValidity();
+
+  submitBtn.disabled = !(hasName && hasValidEmail);
+}
+
+function getSavedScores(){
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveScoreEntry(entry){
+  const list = getSavedScores();
+  list.push(entry);
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+  } catch (e) {
+    // Ignore storage quota errors
+  }
+  return list;
+}
+
+function renderScoreList(entries){
+  const listEl = document.getElementById("scoreList");
+  if(!entries || entries.length === 0){
+    listEl.innerHTML = `<li class="score-item"><span>No scores recorded yet.</span></li>`;
+    return;
+  }
+
+  listEl.innerHTML = entries.map(item => {
+    const safeName = item.name.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const safeScore = String(item.score).replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    return `<li class="score-item"><span>${safeName}</span><span class="score-badge">${safeScore}</span></li>`;
+  }).join("");
+}
+
+function resetForNextAttempt(){
+  document.getElementById("result").style.display = "none";
+  document.getElementById("formArea").style.display = "block";
+  document.getElementById("name").value = "";
+  document.getElementById("email").value = "";
+  document.querySelectorAll('input[type="radio"]').forEach(r => r.checked = false);
+  toggleSubmitButton();
+}
 
 // JSONP load - bypasses CORS
 function loadQuestions(){
@@ -67,22 +136,40 @@ function loadQuestions(){
   document.body.appendChild(s);
 }
 loadQuestions();
+toggleSubmitButton();
+renderScoreList(getSavedScores());
 
 function submitQuiz(){
-  const name = document.getElementById("name").value.trim();
-  const email = document.getElementById("email").value.trim();
-  if(!name || !email){ alert("Please enter Name and Email"); return; }
+  const nameInput = document.getElementById("name");
+  const emailInput = document.getElementById("email");
+  const name = nameInput.value.trim();
+  const email = emailInput.value.trim();
+
+  if(!name || !email || !emailInput.checkValidity()){
+    alert("Please enter a valid Name and Email");
+    toggleSubmitButton();
+    return;
+  }
+
   let answers = {};
+  let answeredCount = 0;
   QUESTIONS.forEach(q=>{
     let sel = document.querySelector(`input[name="Q${q.qno}"]:checked`);
     answers["Q"+q.qno] = sel ? sel.value : "";
+    if(sel) answeredCount++;
   });
+
   // POST with no-cors - saves to sheet even if browser blocks reading response
   fetch(WEB_APP,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain"},body:JSON.stringify({name,email,answers})})
   .then(()=>{
+    const totalQ = QUESTIONS.length || 10;
+    const displayScore = `${answeredCount}/${totalQ} answered (Pending Sheet grading)`;
+    const updatedList = saveScoreEntry({ name, score: displayScore });
+
     document.getElementById("formArea").style.display="none";
     document.getElementById("result").style.display="block";
     document.getElementById("scoreText").innerText = "Submitted! Check your Sheet Responses tab.";
+    renderScoreList(updatedList);
   });
 }
 </script>
