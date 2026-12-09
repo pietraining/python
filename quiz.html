@@ -17,14 +17,14 @@ input[type=text],input[type=email]{width:100%;padding:10px;border:1px solid #ccc
 .opt input{margin-right:8px}
 button{width:100%;padding:14px;background:#1a73e8;color:#fff;border:0;border-radius:10px;font-size:16px;margin-top:20px;cursor:pointer}
 button:disabled{background:#9bbdf0;cursor:not-allowed}
-#result{display:none;text-align:center;padding:20px}
+#result{display:none;text-align:center;padding:16px 0}
 .opt-letter{font-weight:bold;min-width:22px;text-align:right;flex-shrink:0;margin-top:2px}
-.scoreboard{margin-top:24px;text-align:left;border-top:1px solid #eee;padding-top:16px}
+.scoreboard{margin-top:28px;text-align:left;border-top:2px solid #eef1f6;padding-top:18px}
 .scoreboard h3{margin:0 0 12px 0;color:#1a73e8}
 .score-list{list-style:none;padding:0;margin:0}
 .score-item{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border:1px solid #e5e8ef;border-radius:8px;margin-bottom:8px;background:#fafbff}
 .score-badge{font-weight:bold;color:#1a73e8}
-.retake-btn{margin-top:16px;background:#5f6368}
+.retake-btn{margin-top:14px;background:#5f6368}
 </style>
 </head>
 <body>
@@ -44,15 +44,14 @@ button:disabled{background:#9bbdf0;cursor:not-allowed}
   <div id="result">
     <h2 id="scoreText"></h2>
     <p>Your answers are saved in Thinkers Hub Sheet.</p>
-
-    <div class="scoreboard">
-      <h3>Submitted Names &amp; Scores</h3>
-      <ul id="scoreList" class="score-list">
-        <li class="score-item"><span>Loading scores...</span></li>
-      </ul>
-    </div>
-
     <button class="retake-btn" onclick="resetForNextAttempt()">Take Quiz Again</button>
+  </div>
+
+  <div class="scoreboard" id="bottomScoreboard">
+    <h3>Submitted Names &amp; Scores</h3>
+    <ul id="scoreList" class="score-list">
+      <li class="score-item"><span>Loading scores...</span></li>
+    </ul>
   </div>
 </div>
 
@@ -105,7 +104,7 @@ function loadScoresFromSheet(fallbackEntry){
   };
 
   const s = document.createElement("script");
-  s.src = `${WEB_APP}?action=scores&callback=${cbName}`;
+  s.src = `${WEB_APP}?action=scores&callback=${cbName}&t=${Date.now()}`;
   s.onerror = function(){
     if(fallbackEntry){
       renderScoreList([fallbackEntry]);
@@ -123,11 +122,23 @@ function resetForNextAttempt(){
   document.getElementById("email").value = "";
   document.querySelectorAll('input[type="radio"]').forEach(r => r.checked = false);
   toggleSubmitButton();
+  loadScoresFromSheet();
 }
 
 // JSONP load - bypasses CORS
 function loadQuestions(){
+  let loaded = false;
+
+  const timer = setTimeout(() => {
+    if (!loaded) {
+      document.getElementById("questions").innerHTML =
+        `<p style="color:#c5221f;">Timed out loading questions. Check your Apps Script deployment and sheet tab names.</p>`;
+    }
+  }, 8000);
+
   window.onQuestions = function(data){
+    loaded = true;
+    clearTimeout(timer);
     QUESTIONS = data;
     let html = "";
     data.forEach((q,i)=>{
@@ -142,11 +153,20 @@ function loadQuestions(){
     });
     document.getElementById("questions").innerHTML = html;
   };
+
   let s = document.createElement("script");
-  s.src = WEB_APP + "?callback=onQuestions";
+  s.src = WEB_APP + "?callback=onQuestions&t=" + Date.now();
+  s.onerror = function(){
+    loaded = true;
+    clearTimeout(timer);
+    document.getElementById("questions").innerHTML =
+      `<p style="color:#c5221f;">Failed to load questions from Google Apps Script.</p>`;
+  };
   document.body.appendChild(s);
 }
+
 loadQuestions();
+loadScoresFromSheet();
 toggleSubmitButton();
 
 function submitQuiz(){
@@ -182,8 +202,10 @@ function submitQuiz(){
     document.getElementById("result").style.display="block";
     document.getElementById("scoreText").innerText = "Submitted! Check your Sheet Responses tab.";
 
-    // Slight delay gives Google Sheets time to append/calculate the new row
-    setTimeout(() => loadScoresFromSheet(fallbackEntry), 800);
+    setTimeout(() => {
+      loadScoresFromSheet(fallbackEntry);
+      document.getElementById("bottomScoreboard").scrollIntoView({ behavior: "smooth" });
+    }, 800);
   });
 }
 </script>
