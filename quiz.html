@@ -47,7 +47,9 @@ button:disabled{background:#9bbdf0;cursor:not-allowed}
 
     <div class="scoreboard">
       <h3>Submitted Names &amp; Scores</h3>
-      <ul id="scoreList" class="score-list"></ul>
+      <ul id="scoreList" class="score-list">
+        <li class="score-item"><span>Loading scores...</span></li>
+      </ul>
     </div>
 
     <button class="retake-btn" onclick="resetForNextAttempt()">Take Quiz Again</button>
@@ -56,7 +58,6 @@ button:disabled{background:#9bbdf0;cursor:not-allowed}
 
 <script>
 const WEB_APP = "https://script.google.com/macros/s/AKfycbwMd4A0yVbxwcj4mhxp9ProGnF1q5COLK-mJCiLVV_Gr7B2AQU-RxzDNI8WTk2AMzieiw/exec";
-const STORAGE_KEY = "thinkers_hub_day1_scores";
 let QUESTIONS = [];
 const LETTERS = ["A","B","C","D"];
 
@@ -71,26 +72,6 @@ function toggleSubmitButton(){
   submitBtn.disabled = !(hasName && hasValidEmail);
 }
 
-function getSavedScores(){
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : [];
-  } catch (e) {
-    return [];
-  }
-}
-
-function saveScoreEntry(entry){
-  const list = getSavedScores();
-  list.push(entry);
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-  } catch (e) {
-    // Ignore storage quota errors
-  }
-  return list;
-}
-
 function renderScoreList(entries){
   const listEl = document.getElementById("scoreList");
   if(!entries || entries.length === 0){
@@ -99,10 +80,40 @@ function renderScoreList(entries){
   }
 
   listEl.innerHTML = entries.map(item => {
-    const safeName = item.name.replace(/</g, "&lt;").replace(/>/g, "&gt;");
-    const safeScore = String(item.score).replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const safeName = String(item.name || "").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const safeScore = String(item.score ?? "").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     return `<li class="score-item"><span>${safeName}</span><span class="score-badge">${safeScore}</span></li>`;
   }).join("");
+}
+
+function loadScoresFromSheet(fallbackEntry){
+  const listEl = document.getElementById("scoreList");
+  listEl.innerHTML = `<li class="score-item"><span>Refreshing scores from Sheet...</span></li>`;
+
+  const cbName = "onScores_" + Date.now();
+  window[cbName] = function(data){
+    try {
+      delete window[cbName];
+    } catch (e) {}
+    if(Array.isArray(data) && data.length > 0){
+      renderScoreList(data);
+    } else if(fallbackEntry){
+      renderScoreList([fallbackEntry]);
+    } else {
+      renderScoreList([]);
+    }
+  };
+
+  const s = document.createElement("script");
+  s.src = `${WEB_APP}?action=scores&callback=${cbName}`;
+  s.onerror = function(){
+    if(fallbackEntry){
+      renderScoreList([fallbackEntry]);
+    } else {
+      listEl.innerHTML = `<li class="score-item"><span>Could not load scores from Sheet.</span></li>`;
+    }
+  };
+  document.body.appendChild(s);
 }
 
 function resetForNextAttempt(){
@@ -137,7 +148,6 @@ function loadQuestions(){
 }
 loadQuestions();
 toggleSubmitButton();
-renderScoreList(getSavedScores());
 
 function submitQuiz(){
   const nameInput = document.getElementById("name");
@@ -163,13 +173,17 @@ function submitQuiz(){
   fetch(WEB_APP,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain"},body:JSON.stringify({name,email,answers})})
   .then(()=>{
     const totalQ = QUESTIONS.length || 10;
-    const displayScore = `${answeredCount}/${totalQ} answered (Pending Sheet grading)`;
-    const updatedList = saveScoreEntry({ name, score: displayScore });
+    const fallbackEntry = {
+      name,
+      score: `${answeredCount}/${totalQ} answered`
+    };
 
     document.getElementById("formArea").style.display="none";
     document.getElementById("result").style.display="block";
     document.getElementById("scoreText").innerText = "Submitted! Check your Sheet Responses tab.";
-    renderScoreList(updatedList);
+
+    // Slight delay gives Google Sheets time to append/calculate the new row
+    setTimeout(() => loadScoresFromSheet(fallbackEntry), 800);
   });
 }
 </script>
